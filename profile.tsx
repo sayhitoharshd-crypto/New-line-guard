@@ -59,10 +59,13 @@ function MenuItem({
 export default function ProfileScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { authUser, myReports, updateUser, signOut } = useApp();
+  const { authUser, myReports, updateUser, updateReporterUpiId, signOut } = useApp();
 
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [nameInput, setNameInput] = useState(authUser?.name ?? "");
+  const [upiModalVisible, setUpiModalVisible] = useState(false);
+  const [upiInput, setUpiInput] = useState(authUser?.upiId ?? "");
+  const [savingUpi, setSavingUpi] = useState(false);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
@@ -76,6 +79,23 @@ export default function ProfileScreen() {
       updateUser(nameInput.trim());
       setEditModalVisible(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+  };
+
+  const saveUpi = async () => {
+    setSavingUpi(true);
+    try {
+      await updateReporterUpiId(upiInput);
+      setUpiModalVisible(false);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (Platform.OS === "web") globalThis.alert?.("UPI ID saved to your profile.");
+      else Alert.alert("Saved", "Your reporter UPI ID has been saved.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not save your UPI ID.";
+      if (Platform.OS === "web") globalThis.alert?.(message);
+      else Alert.alert("Unable to save UPI ID", message);
+    } finally {
+      setSavingUpi(false);
     }
   };
 
@@ -217,6 +237,14 @@ export default function ProfileScreen() {
             iconBg={colors.primary + "20"}
           />
           <MenuItem
+            icon="credit-card"
+            label="Reporter UPI ID"
+            sublabel={authUser?.upiId ? authUser.upiId : "Add the UPI ID where verified payouts can be sent"}
+            onPress={() => { setUpiInput(authUser?.upiId ?? ""); setUpiModalVisible(true); }}
+            iconColor={colors.success}
+            iconBg={colors.success + "20"}
+          />
+          <MenuItem
             icon="edit-2"
             label="Edit Profile"
             sublabel="Change your display name"
@@ -234,6 +262,37 @@ export default function ProfileScreen() {
           />
         </View>
       </ScrollView>
+
+      {/* Reporter UPI ID Modal */}
+      <Modal visible={upiModalVisible} transparent animationType="fade" onRequestClose={() => setUpiModalVisible(false)}>
+        <Pressable style={styles.overlay} onPress={() => setUpiModalVisible(false)}>
+          <Pressable style={[styles.modalCard, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={e => e.stopPropagation()}>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Reporter UPI ID</Text>
+            <Text style={{ color: colors.mutedForeground, fontSize: 13, lineHeight: 19 }}>Add your own UPI ID for receiving eligible, independently verified reporter payouts. Example: name@okaxis.</Text>
+            <TextInput
+              style={[styles.modalInput, { backgroundColor: colors.muted, color: colors.foreground, borderColor: colors.border }]}
+              value={upiInput}
+              onChangeText={setUpiInput}
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="email-address"
+              placeholder="yourname@bank"
+              placeholderTextColor={colors.mutedForeground}
+            />
+            <Text style={{ color: colors.mutedForeground, fontSize: 11, lineHeight: 16 }}>Only enter a UPI ID you control. Saving it does not verify ownership or trigger a payment.</Text>
+            <View style={styles.modalRow}>
+              <TouchableOpacity disabled={savingUpi} onPress={() => setUpiModalVisible(false)} style={[styles.cancelBtn, { backgroundColor: colors.muted }]}>
+                <Text style={[styles.cancelText, { color: colors.mutedForeground }]}>Cancel</Text>
+              </TouchableOpacity>
+              <Pressable disabled={savingUpi} onPress={() => { void saveUpi(); }} style={{ flex: 1, borderRadius: 12, overflow: "hidden", opacity: savingUpi ? 0.6 : 1 }}>
+                <LinearGradient colors={[colors.gradientStart, colors.gradientMid]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.saveGradient}>
+                  <Text style={styles.saveText}>{savingUpi ? "Saving…" : "Save UPI ID"}</Text>
+                </LinearGradient>
+              </Pressable>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Edit Name Modal */}
       <Modal visible={editModalVisible} transparent animationType="fade">
