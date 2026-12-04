@@ -19,6 +19,7 @@ export interface AuthUser {
   email: string;
   color: string;
   createdAt: string;
+  upiId?: string;
 }
 
 // ── Report Types ─────────────────────────────────────────────────────────────
@@ -181,6 +182,7 @@ interface AppContextType {
   signOut: () => Promise<void>;
 
   updateUser: (name: string) => void;
+  updateReporterUpiId: (upiId: string) => Promise<void>;
 
   // Reports
   reports: Report[];
@@ -271,6 +273,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           email: user.email || "",
           color: typeof profile.color === "string" ? profile.color : fallbackColor,
           createdAt,
+          upiId: typeof profile.upiId === "string" ? profile.upiId : "",
         });
         try {
           const [result, publicResult] = await Promise.all([listSecureCases(), listPublicShameboard().catch(() => ({ cases: [] }))]);
@@ -288,7 +291,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       } catch (error) {
         console.warn("Could not load LineGuard profile", error);
-        setAuthUser({ id: user.uid, name: user.displayName || "LineGuard user", email: user.email || "", color: AVATAR_COLORS[0], createdAt: new Date().toISOString() });
+        setAuthUser({ id: user.uid, name: user.displayName || "LineGuard user", email: user.email || "", color: AVATAR_COLORS[0], createdAt: new Date().toISOString(), upiId: "" });
       } finally {
         setAuthLoaded(true);
       }
@@ -328,7 +331,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       color,
       createdAt,
     });
-    setAuthUser({ id: credential.user.uid, name: name.trim(), email: credential.user.email || email.trim().toLowerCase(), color, createdAt });
+    setAuthUser({ id: credential.user.uid, name: name.trim(), email: credential.user.email || email.trim().toLowerCase(), color, createdAt, upiId: "" });
   }, []);
 
   const signIn = useCallback(async (email: string, password: string) => {
@@ -352,6 +355,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await updateProfile(firebaseAuth.currentUser, { displayName: cleanName });
     await updateDoc(doc(firestore, "users", authUser.id), { name: cleanName });
     setAuthUser({ ...authUser, name: cleanName });
+  }, [authUser]);
+
+  const updateReporterUpiId = useCallback(async (upiId: string) => {
+    if (!authUser || !firebaseAuth.currentUser) throw new Error("Please sign in again.");
+    const cleanUpiId = upiId.trim().toLowerCase();
+    if (cleanUpiId && !/^[a-z0-9][a-z0-9._-]{1,255}@[a-z][a-z0-9.-]{1,63}$/i.test(cleanUpiId)) {
+      throw new Error("Enter a valid UPI ID, such as name@okaxis.");
+    }
+    await updateDoc(doc(firestore, "users", authUser.id), { upiId: cleanUpiId });
+    setAuthUser(current => current ? { ...current, upiId: cleanUpiId } : current);
   }, [authUser]);
 
   // ── Reports ───────────────────────────────────────────────────────────────
@@ -556,7 +569,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   return (
     <AppContext.Provider value={{
       authUser, isAuthenticated: !!authUser, authLoaded,
-      signUp, signIn, sendPasswordReset, signOut, updateUser,
+      signUp, signIn, sendPasswordReset, signOut, updateUser, updateReporterUpiId,
       reports, myReports, refreshCases, joinCase, addReport, markGuilty, dismissReport, getReportById, caseVotesById, voteOnCase, loadMyCaseVote,
       communities, joinCommunity, leaveCommunity, createCommunity, isMember, getCommunityById,
       posts, getPostsByCommunity, getPostById, createPost, upvotePost, addComment, upvoteComment,
