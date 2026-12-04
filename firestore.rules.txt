@@ -15,7 +15,15 @@ service cloud.firestore {
         );
       allow read: if request.auth != null && request.auth.uid == userId;
       allow update: if request.auth != null && request.auth.uid == userId
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name"]);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "upiId"])
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(["upiId"])
+          || request.resource.data.upiId == ""
+          || (
+            request.resource.data.upiId is string
+            && request.resource.data.upiId.matches("^[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z][A-Za-z0-9.-]{1,63}$")
+          )
+        );
       allow delete: if false;
     }
 
